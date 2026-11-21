@@ -5,6 +5,7 @@ if(snapshot){for(const q of PCOffline.pending().filter(q=>q.uid===snapshot.uid&&
 function render(){
  $('list').replaceChildren();if(!snapshot){$('status').textContent='Nessuna lista salvata. Apri la sezione Spesa con internet prima di uscire.';return}
  $('status').textContent=`${snapshot.range.from} → ${snapshot.range.to} · copia del ${new Date(snapshot.at).toLocaleString('it-IT')} · ${PCOffline.pending().length} modifiche locali`;
+ const b=snapshot.budget;if($('offlineBudget'))$('offlineBudget').textContent=b?`${b.covered<b.count?'Subtotale':'Totale'} stimato salvato ≈ ${(b.totalCents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'})} · ${b.covered}/${b.count} voci. Resta fisso durante la spesa offline.`:'Stima non presente nella copia salvata.';
  const a=snapshot.aisles,rank=Object.fromEntries(a.map((x,i)=>[x[0],i]));
  for(const x of [...snapshot.items].filter(x=>(!hide||!x.checked)&&x.name.toLocaleLowerCase().includes($('search').value.toLocaleLowerCase())).sort((x,y)=>($('order').value==='aisle'?(rank[x.aisle]??999)-(rank[y.aisle]??999):0)||x.name.localeCompare(y.name,'it'))){
  const row=el('div');row.className='card';const label=el('label'),c=el('input');c.type='checkbox';c.checked=x.checked;label.append(c,document.createTextNode(' '+x.name+' — '+x.quantity));row.append(label,el('p',x.servings),el('p',x.pieces));

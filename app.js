@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id), C=window.PIANOCASA_CONFIG||{};
 const badConfig=!C.firebase||String(C.firebase.apiKey||'').startsWith('INCOLLA_');
 let app,auth,db,user,userDoc,householdId,member,householdDoc={},profiles={},days=[],extras=[],checks={},storeMappings={},portionChecks={},currentProfileId,currentDate=isoToday(),listeners=[],hideDone=false,siriSyncTimer=null;
 let dietDraft=null,dietBase=null,dietPid=null,dietDirty=false,shopAdjustments={};
-let extraTargetRange=null;
+let extraTargetRange=null,extraStoreContext="general",extraDepartmentManual=false;
 let todayLanding=true,localPlanningPeriodId=null;
 let lastPlanningPeriodId=null,periodFormDirty=false,periodWritePending=false;
 let expandedCats=new Set(),scrollAfterRender=null;
@@ -81,7 +81,7 @@ async function startApp(){
   listeners.push(onSnapshot(doc(db,'households',householdId),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('household');householdDoc=s.data()||{};applyPlanningPeriod();renderAll();renderSiriSettings();scheduleSiriSync()}));
   listeners.push(onSnapshot(collection(db,'households',householdId,'profiles'),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('profiles');profiles={};s.forEach(x=>profiles[x.id]=normalizeProfile(x.data()));renderAll();scheduleSiriSync()}));
   listeners.push(onSnapshot(collection(db,'households',householdId,'days'),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('days');days=s.docs.map(x=>({id:x.id,...x.data()}));renderAll();scheduleSiriSync()}));
-  listeners.push(onSnapshot(collection(db,'households',householdId,'extras'),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('extras');extras=s.docs.map(x=>({id:x.id,...x.data()}));renderShopping();renderPortions()}));
+  listeners.push(onSnapshot(collection(db,'households',householdId,'extras'),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('extras');extras=s.docs.map(x=>({id:x.id,...x.data()}));for(const q of PCOffline.pending().filter(q=>q.hid===householdId&&q.uid===user.uid&&q.kind==='extras')){extras=extras.filter(x=>x.id!==q.id).concat({id:q.id,...q.data})}renderShopping();renderPortions()}));
   listeners.push(onSnapshot(collection(db,'households',householdId,'checks'),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('checks');checks={};s.forEach(x=>checks[x.id]=x.data());for(const q of PCOffline.pending().filter(q=>q.hid===householdId&&q.kind==='checks'))checks[q.id]=q.data;renderShopping();renderPortions()}));
   listeners.push(onSnapshot(collection(db,'households',householdId,'storeMappings'),s=>{if(!s.metadata?.fromCache)snapshotLoaded.add('storeMappings');storeMappings={};s.forEach(x=>storeMappings[x.id]=x.data());for(const q of PCOffline.pending().filter(q=>q.hid===householdId&&q.kind==='storeMappings'))storeMappings[q.id]=q.data;renderShopping()}));
   listeners.push(onSnapshot(collection(db,'households',householdId,'portionChecks'),s=>{portionChecks={};s.forEach(x=>portionChecks[x.id]=x.data());renderPortions()}));
@@ -356,8 +356,11 @@ function collectShop(range=shopRange()){
   }
   return [...map.values()].map(x=>({...x,department:correctGeneralDepartment(x)}))
 }
-function correctGeneralDepartment(x){const n=normalizeName(x.name);if(/^pasta\b|^riso\b|farina|^pane\b/.test(n))return'Cereali e pane';if(/^latte\b|ricotta|yogurt|mozzarella|parmigiano|^grana\b/.test(n))return'Latticini e uova';if(/^pomodor[io]\b|^(pesca|pesche|banana|banane|mela|mele|pera|pere)$/.test(n))return'Frutta e verdura';if(/borlotti|cannellini|ceci|lenticchie/.test(n))return'Legumi';return x.department||'Altro'}
-function allShopItems(range=shopRange()){return collectShop(range).concat(extras.filter(e=>extraInPeriod(e,range)).map(e=>({...e,key:'extra:'+e.id,extra:true,categoryLabels:[],sourceDepartments:[e.department||'Altro']})))}
+function correctGeneralDepartment(x){return storeMappings[generalMappingId(x.name)]?.department||PCShopping.inferDepartment(x)}
+function generalMappingId(name){return idSafe('general|'+normalizeName(name))}
+function selectedShopStore(){return $('shopSort')?.value==='tosano'?TOSANO_STORE_ID:'general'}
+function allShopItems(range=shopRange()){return collectShop(range).concat(extras.filter(e=>!e.deleted&&extraInPeriod(e,range)).map(e=>({...e,key:'extra:'+e.id,extra:true,categoryLabels:[],sourceDepartments:[e.department||'Altro']}))).map(x=>({...x,department:correctGeneralDepartment(x)}))}
+
 function qty(x){const adj=shoppingAdjustment(x);if(adj)return `${Number(adj.amount).toLocaleString('it-IT')} ${adj.unit}`;return baseQty(x)}
 function baseQty(x){if(x.extra)return `${x.qty||''} ${x.unit||''}`.trim();if(x.grams!=null&&x.grams>0)return x.grams>=1000?`${(x.grams/1000).toLocaleString('it-IT',{maximumFractionDigits:2})} kg`:`${Math.round(x.grams)} g`;return `${x.count} ${x.unit||'porzioni'}`}
 const PIECE_WEIGHTS={
@@ -375,7 +378,7 @@ function approxPieces(x){
   return `≈ ${lo===hi?lo:lo+'–'+hi} pz · stima ${w[0]}–${w[1]} g/pz`;
 }
 function servingsText(x){const groups=new Map();for(const v of x.servings||[]){const k=JSON.stringify([v.person,v.amount,v.unit]);groups.set(k,(groups.get(k)||0)+1)}return [...groups].map(([k,n])=>{const [p,a,u]=JSON.parse(k);return `${p}: ${a} ${u} × ${n} pasti`}).join(' · ')}
-const GENERAL_DEPTS=['Frutta e verdura','Carne','Pesce','Latticini e uova','Salumi','Cereali e pane','Legumi','Condimenti','Frutta secca e snack','Integratori','Bevande','Casa e pulizia','Igiene','Altro'];
+const GENERAL_DEPTS=PCShopping.departments;
 const TOSANO_AISLES=[
   ['0A','Frutta'],['0B','Verdura'],['0C','Carne fresca'],['0D','Carne congelata'],['0E','Pesce fresco'],['0F','Pesce congelato'],
   ['1','Acque · frutta secca'],['2','Bibite · energy drink · tè'],['3','Bibite · succhi'],['4','Birre'],['5','Spumanti · aperitivi'],['6','Vini'],['7','Liquori'],
@@ -390,7 +393,8 @@ function mappingDocId(name){return idSafe(`${TOSANO_STORE_ID}|${normalizeName(na
 function manualAisle(name){return storeMappings[mappingDocId(name)]?.aisle||null}
 function hasAny(s,words){return words.some(w=>s.includes(w))}
 function inferTosanoAisle(x){
-  const manual=manualAisle(x.name);if(manual)return manual;
+  const manual=manualAisle(x.name);if(manual&&TOSANO_AISLES.some(a=>a[0]===manual))return manual;
+  if(x.storeId===TOSANO_STORE_ID&&TOSANO_AISLES.some(a=>a[0]===x.aisle))return x.aisle;
   const n=normalizeName(x.name),dep=normalizeName(x.department),cats=normalizeName((x.categoryLabels||[]).join(' ')),all=`${n} ${dep} ${cats}`;
   const frozen=hasAny(n,['surgel','congel','frozen']);
   // Specific product identity wins over generic categories and packaging words.
@@ -497,11 +501,11 @@ function renderShopRow(box,x,r,mode,fullscreen){
   const done=itemChecked(x,r);
   const row=document.createElement('div');row.className='shoprow'+(done?' checked':'')+(fullscreen?' shoprowMode':'');row.dataset.itemKey=x.key;
   const pieces=approxPieces(x),aisle=inferTosanoAisle(x),manual=!!manualAisle(x.name);
-  row.innerHTML=`<input type="checkbox" ${done?'checked':''}><div class="shopMain"><b>${safeText(x.name)}</b>${x.extra?'<span class="extraBadge">EXTRA</span>':''}<div class="muted shopMeta">${safeText(shopMeta(x,mode))}</div><div class="servings">${safeText(servingsText(x))}</div>${true?`<button class="aisleEdit ${aisle?'':'unknown'}">${aisle?(manual?'Cambia reparto Tosano · '+aisle:'Cambia reparto Tosano · '+aisle):'Assegna reparto'}</button>`:''}</div><div class="shopQty"><b>${qty(x)}</b>${shoppingAdjustment(x)?`<small>Previsti: ${baseQty(x)}</small>`:''}<button class="editShopQuantity">Modifica quantità</button>${pieces?`<small>${pieces}</small>`:''}${x.extra?'<button class="danger deleteExtra">Elimina</button>':''}</div>`;
+  row.innerHTML=`<input type="checkbox" ${done?'checked':''}><div class="shopMain"><b>${safeText(x.name)}</b>${x.extra?'<span class="extraBadge">EXTRA</span>':''}<div class="muted shopMeta">${safeText(shopMeta(x,mode))}</div><div class="servings">${safeText(servingsText(x))}</div>${true?`<button class="aisleEdit ${aisle?'':'unknown'}">${selectedShopStore()===TOSANO_STORE_ID?(aisle?'Cambia reparto Tosano · '+aisle:'Assegna reparto'):'Cambia reparto'}</button>`:''}</div><div class="shopQty"><b>${qty(x)}</b>${shoppingAdjustment(x)?`<small>Previsti: ${baseQty(x)}</small>`:''}<button class="editShopQuantity">Modifica quantità</button>${pieces?`<small>${pieces}</small>`:''}${x.extra?'<button class="danger deleteExtra">Elimina</button>':''}</div>`;
   row.querySelector('.editShopQuantity').onclick=()=>editShoppingQuantity(x);
   row.querySelector('input').onchange=e=>checkShopItem(x,e.target.checked);
   row.querySelector('.aisleEdit')?.addEventListener('click',()=>openAisleModal(x));
-  row.querySelector('.deleteExtra')?.addEventListener('click',async()=>{if(!confirm(`Eliminare "${x.name}" dagli EXTRA?`))return;await deleteDoc(doc(db,'households',householdId,'extras',x.id))});
+  row.querySelector('.deleteExtra')?.addEventListener('click',()=>{if(!confirm(`Eliminare "${x.name}" dagli EXTRA?`))return;try{queueLocal('extras',x.id,{deleted:true,periodId:x.periodId,updatedAt:Date.now()});extras=extras.filter(e=>e.id!==x.id);renderShopping()}catch(e){alert('Extra non eliminato: '+e.message)}});
   box.appendChild(row)
 }
 function renderShopList(box,{fullscreen=false}={}){
@@ -553,16 +557,19 @@ function renderShopping(){
   if($('shopInfo'))$('shopInfo').textContent=`${arr.length} voci · ${shopRangeLabel(r)}`;
   if(shoppingModeOpen){renderShopList($('shopModeList'),{fullscreen:true});$('shopModeInfo').textContent=`${$('shopSort').selectedOptions[0].textContent} · ${shopRangeLabel(r)}`;$('shopModeRemaining').textContent=`${arr.filter(x=>!itemChecked(x,r)).length} da prendere`}
   renderAlphaIndex();
+  renderShopBudget();
   cacheShoppingSnapshot();
   window.PCSavings?.render();
   if(alphaResultLetter&&!$('alphaResultOverlay')?.classList.contains('hidden'))renderAlphaResult()
 }
 function openAisleModal(x){
-  const sel=$('aisleSelect');sel.innerHTML='<option value="AUTO">Automatico</option>'+TOSANO_AISLES.map(a=>`<option value="${a[0]}">${a[0]} · ${a[1]}</option>`).join('');
-  sel.value=manualAisle(x.name)||'AUTO';$('aisleItemName').textContent=x.name;$('aisleModal').dataset.itemName=x.name;$('aisleModal').classList.remove('hidden')
+  const store=selectedShopStore(),tosano=store===TOSANO_STORE_ID,sel=$('aisleSelect');
+  sel.innerHTML='<option value="AUTO">Automatico</option>'+(tosano?TOSANO_AISLES.map(a=>`<option value="${a[0]}">${safeText(aisleLabel(a[0]))}</option>`):GENERAL_DEPTS.map(d=>`<option value="${safeText(d)}">${safeText(d)}</option>`)).join('');
+  sel.value=(tosano?manualAisle(x.name):storeMappings[generalMappingId(x.name)]?.department)||'AUTO';
+  $('aisleTitle').textContent=tosano?'Reparto Iper Tosano':'Reparto generale';$('aisleItemName').textContent=x.name;$('aisleModal').dataset.itemName=x.name;$('aisleModal').dataset.store=store;$('aisleModal').classList.remove('hidden');
 }
 $('cancelAisle')?.addEventListener('click',()=>$('aisleModal').classList.add('hidden'));
-$('saveAisle')?.addEventListener('click',()=>{const name=$('aisleModal').dataset.itemName,v=$('aisleSelect').value,id=mappingDocId(name),data={storeId:TOSANO_STORE_ID,name,aisle:v==='AUTO'?null:v,updatedAt:Date.now()};try{queueLocal('storeMappings',id,data);storeMappings[id]=data;$('aisleModal').classList.add('hidden');renderShopping()}catch(e){alert(e.message)}});
+$('saveAisle')?.addEventListener('click',()=>{const name=$('aisleModal').dataset.itemName,v=$('aisleSelect').value,store=$('aisleModal').dataset.store,tosano=store===TOSANO_STORE_ID,id=tosano?mappingDocId(name):generalMappingId(name),data={storeId:store,name,...(tosano?{aisle:v==='AUTO'?null:v}:{department:v==='AUTO'?null:v}),updatedAt:Date.now()};try{queueLocal('storeMappings',id,data);storeMappings[id]=data;$('aisleModal').classList.add('hidden');renderShopping()}catch(e){alert(e.message)}});
 $('shopSort').onchange=()=>{alphaPeek=null;renderShopping()};
 $('hideChecked').onclick=()=>{hideDone=!hideDone;$('hideChecked').textContent='Nascondi presi: '+(hideDone?'SÌ':'NO');renderShopping()};
 $('addExtra').onclick=openExtraModal;
@@ -574,7 +581,7 @@ for(const prefix of ['shop','portion']){
   $(prefix+'CustomStart')?.addEventListener('change',e=>{shopCustomStart=e.target.value;setShopPeriod('custom')});
   $(prefix+'CustomEnd')?.addEventListener('change',e=>{shopCustomEnd=e.target.value;setShopPeriod('custom')});
 }
-$('startShopping')?.addEventListener('click',()=>{shoppingModeOpen=true;$('shopModeOverlay').classList.remove('hidden');document.body.classList.add('shoppingModeOpen');$('shopModeOverlay').scrollTop=0;renderShopping()});
+$('startShopping')?.addEventListener('click',()=>{try{setBudgetLock(true)}catch(e){alert(e.message);return}shoppingModeOpen=true;$('shopModeOverlay').classList.remove('hidden');document.body.classList.add('shoppingModeOpen');$('shopModeOverlay').scrollTop=0;renderShopping()});
 $('closeShopMode')?.addEventListener('click',()=>{shoppingModeOpen=false;alphaPeek=null;$('shopModeOverlay').classList.add('hidden');document.body.classList.remove('shoppingModeOpen');renderAlphaIndex()});
 $('nextShopGroup')?.addEventListener('click',()=>{
   const ov=$('shopModeOverlay'),heads=[...$('shopModeList').querySelectorAll('.shopGroupHeader')];if(!heads.length)return;
@@ -763,6 +770,7 @@ function dayHistorySummary(p,date,d){
 }
 function renderHistory(){
   const box=$('historyList'),sel=$('historyProfile');if(!box||!sel||!Object.keys(profiles).length)return;
+  renderPeriodCopyControls();
   if(!$('historyWeekSource').value){
     const p=profiles[currentProfileId]||Object.values(profiles)[0];
     if(p?.startDate){$('historyWeekSource').value=p.startDate;$('historyWeekTarget').value=addDays(p.startDate,7)}
@@ -1187,7 +1195,7 @@ function openPlanningPeriodDialog(){
 }
 function openExtraModal(){
   extraTargetRange=structuredClone(shopRange());$('extraPeriodLabel').textContent='Solo per questa spesa: '+shopRangeLabel(extraTargetRange);
-  $('extraName').value='';$('extraQty').value='1';$('extraUnit').value='pz';$('extraError').textContent='';$('modal').classList.remove('hidden');$('extraName').focus();
+  $('extraName').value='';$('extraQty').value='1';$('extraUnit').value='pz';$('extraError').textContent='';extraStoreContext=selectedShopStore();extraDepartmentManual=false;refreshExtraDepartment();$('modal').classList.remove('hidden');$('extraName').focus();
 }
 async function saveExtraForPeriod(){
   const button=$('saveExtra');
@@ -1195,8 +1203,12 @@ async function saveExtraForPeriod(){
     const name=cleanDietName($('extraName').value);if(!name)throw new Error('Inserisci il nome dell’extra.');
     const range=structuredClone(extraTargetRange);if(!range?.periodId)throw new Error('Riapri Aggiungi EXTRA nel periodo desiderato.');
     const amount=dietNumber($('extraQty').value);if(amount<=0)throw new Error('Inserisci una quantità maggiore di zero.');
-    button.disabled=true;const ref=doc(collection(db,'households',householdId,'extras'));
-    await setDoc(ref,{name,qty:amount,unit:cleanDietName($('extraUnit').value)||'pz',department:$('extraDept').value,createdAt:Date.now(),periodId:range.periodId,rangeFrom:range.from,rangeTo:range.to});
+    button.disabled=true;const id=crypto.randomUUID(),tosano=extraStoreContext===TOSANO_STORE_ID,v=$('extraDept').value;
+    const department=tosano?correctGeneralDepartment({name,department:'Altro'}):v;
+    const data={name,qty:amount,unit:cleanDietName($('extraUnit').value)||'pz',department,storeId:extraStoreContext,aisle:tosano?(v||null):null,createdAt:Date.now(),updatedAt:Date.now(),periodId:range.periodId,rangeFrom:range.from,rangeTo:range.to};
+    queueLocal('extras',id,data);extras.push({id,...data});
+    if(extraDepartmentManual){const mid=tosano?mappingDocId(name):generalMappingId(name),mapping={storeId:extraStoreContext,name,...(tosano?{aisle:v||null}:{department:v}),updatedAt:Date.now()};queueLocal('storeMappings',mid,mapping);storeMappings[mid]=mapping}
+    renderShopping();
     $('modal').classList.add('hidden');extraTargetRange=null;
   }catch(e){$('extraError').textContent='Extra non salvato: '+e.message}finally{button.disabled=false}
 }
@@ -1216,15 +1228,15 @@ async function flushOffline(){
 setInterval(()=>{if(PCOffline.pending().length)flushOffline()},30000);
 window.addEventListener('online',flushOffline);
 window.addEventListener('focus',flushOffline);
-function shoppingExport(){const r=shopRange();return {range:r,items:allShopItems(r).map(x=>({key:x.key,name:x.name,quantity:qty(x),amount:shoppingAdjustment(x)?.amount??(x.extra?Number(x.qty):x.grams??x.count),unit:shoppingAdjustment(x)?.unit??x.unit??'g',basis:shoppingBasis(x),checked:itemChecked(x,r),checkId:rangeCheckId(x,r),department:x.department,aisle:inferTosanoAisle(x),pieces:approxPieces(x),servings:servingsText(x)}))}}
+function shoppingExport(){const r=shopRange();return {range:r,items:allShopItems(r).map(x=>({key:x.key,name:x.name,quantity:qty(x),amount:shoppingAdjustment(x)?.amount??(x.extra?Number(x.qty):x.grams??x.count),unit:shoppingAdjustment(x)?.unit??(x.grams!=null?'g':x.unit||'pz'),basis:shoppingBasis(x),checked:itemChecked(x,r),checkId:rangeCheckId(x,r),department:x.department,aisle:inferTosanoAisle(x),pieces:approxPieces(x),servings:servingsText(x)}))}}
 function cacheShoppingSnapshot(){
  clearTimeout(snapshotTimer);snapshotTimer=setTimeout(()=>{if(!user||!householdId||!Object.keys(profiles).length||snapshotLoaded.size<7)return;try{
- const payload=shoppingExport();PCOffline.write('pc19_snapshot',{...payload,offers:window.PCSavings?.offlineOffers(payload)||null,uid:user.uid,hid:householdId,at:Date.now(),aisles:TOSANO_AISLES,mappingIds:Object.fromEntries(payload.items.map(x=>[x.key,mappingDocId(x.name)]))});
+ const payload=shoppingExport();PCOffline.write('pc19_snapshot',{...payload,offers:window.PCSavings?.offlineOffers(payload)||null,budget:currentBudget(),uid:user.uid,hid:householdId,at:Date.now(),aisles:TOSANO_AISLES,mappingIds:Object.fromEntries(payload.items.map(x=>[x.key,mappingDocId(x.name)]))});
  $('offlineStatus').textContent=`Lista salvata sul telefono · ${PCOffline.pending().filter(q=>q.uid===user.uid).length} modifiche da sincronizzare`;
  }catch(e){$('offlineStatus').textContent='Copia offline NON salvata: memoria locale non disponibile.'}},150)
 }
 function startSavings(){if(savingsStarted)return;savingsStarted=true;
- window.PCSavings.init({getList:shoppingExport,changed:cacheShoppingSnapshot,getUser:()=>({uid:user.uid,hid:householdId}),check:(key,done)=>{const x=allShopItems().find(x=>x.key===key);if(x)checkShopItem(x,done)},listen:cb=>{listeners.push(onSnapshot(collection(db,'households',householdId,'savings'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),e=>window.PCSavings.message(e.message)))},save:(id,data)=>queueLocal('savings',id,{...data,updatedAt:Date.now()}),addExtra:(name,amount,unit)=>{const r=shopRange(),id=crypto.randomUUID();const data={name,qty:amount,unit,department:'Altro',periodId:r.periodId,rangeFrom:r.from,rangeTo:r.to,createdAt:Date.now(),updatedAt:Date.now()};queueLocal('extras',id,data);extras.push({id,...data});renderShopping();return 'extra:'+id},pending:()=>PCOffline.pending().filter(q=>q.hid===householdId&&q.kind==='savings')});
+ window.PCSavings.init({getList:shoppingExport,changed:()=>{renderShopBudget();cacheShoppingSnapshot()},getUser:()=>({uid:user.uid,hid:householdId}),check:(key,done)=>{const x=allShopItems().find(x=>x.key===key);if(x)checkShopItem(x,done)},listen:cb=>{listeners.push(onSnapshot(collection(db,'households',householdId,'savings'),s=>cb(s.docs.map(d=>({id:d.id,...d.data()}))),e=>window.PCSavings.message(e.message)))},save:(id,data)=>queueLocal('savings',id,{...data,updatedAt:Date.now()}),addExtra:(name,amount,unit)=>{const r=shopRange(),id=crypto.randomUUID();const data={name,qty:amount,unit,department:'Altro',periodId:r.periodId,rangeFrom:r.from,rangeTo:r.to,createdAt:Date.now(),updatedAt:Date.now()};queueLocal('extras',id,data);extras.push({id,...data});renderShopping();return 'extra:'+id},pending:()=>PCOffline.pending().filter(q=>q.uid===user.uid&&q.hid===householdId&&q.kind==='savings')});
 }
 
 // Return explicitly to the real current day without changing the shared period.
@@ -1275,3 +1287,113 @@ async function resetLoginPassword(){
   finally{passwordResetPending=false;button.disabled=false}
 }
 $('resetPasswordBtn').onclick=resetLoginPassword;
+
+// v19.4 — supermarket-aware extras, stable shopping budgets and complete-period copy.
+function refreshExtraDepartment(){
+  const sel=$('extraDept'),name=$('extraName').value,tosano=extraStoreContext===TOSANO_STORE_ID;
+  if(extraDepartmentManual)return;
+  const x={name,department:correctGeneralDepartment({name,department:'Altro'})};
+  sel.innerHTML=tosano?'<option value="">Da assegnare</option>'+TOSANO_AISLES.map(a=>`<option value="${a[0]}">${safeText(aisleLabel(a[0]))}</option>`).join(''):GENERAL_DEPTS.map(d=>`<option value="${safeText(d)}">${safeText(d)}</option>`).join('');
+  sel.value=tosano?(inferTosanoAisle(x)||''):x.department;
+  $('extraDeptHint').textContent=(tosano?'Iper Tosano · Pradamano':'Reparti generali')+' · reparto suggerito dal nome. Puoi cambiarlo: la scelta sarà ricordata.';
+}
+$('extraName').addEventListener('input',()=>{extraDepartmentManual=false;refreshExtraDepartment()});
+$('extraDept').addEventListener('change',()=>{extraDepartmentManual=true;$('extraDeptHint').textContent='Reparto scelto da te. Sarà ricordato per questo prodotto.'});
+
+let budgetCache=null;
+const budgetEuro=c=>(c/100).toLocaleString('it-IT',{style:'currency',currency:'EUR',maximumFractionDigits:0});
+function budgetScope(){const r=shopRange();return {id:'budget_'+idSafe(JSON.stringify([r.periodId,r.from,r.to,selectedShopStore()])),range:r,store:selectedShopStore()}}
+function currentBudget(){
+  const scope=budgetScope(),records=window.PCSavings?.budgetRecords()||[],lock=records.find(r=>r.id===scope.id&&r.type==='budgetLock');
+  if(lock?.locked&&lock.snapshot)return {...lock.snapshot,locked:true,at:lock.at,scope};
+  const list=shoppingExport(),offers=window.PCSavings?.offlineOffers(list)||null;
+  const prices=records.filter(r=>['receipt','budgetPrice'].includes(r.type));
+  const signature=JSON.stringify([scope.id,list.items.map(x=>[x.key,x.name,x.amount,x.unit,x.department]),prices,offers,isoToday()]);
+  if(budgetCache?.signature===signature)return {...budgetCache.result,locked:false,scope};
+  const result=PCShopping.estimate(list.items,{records:prices,store:scope.store,offers,today:isoToday()});
+  budgetCache={signature,result};return {...result,locked:false,scope};
+}
+function budgetTitle(b){return `${b.locked?'🔒 ':''}${b.covered<b.count?'Subtotale stimato':'Totale stimato'} ≈ ${budgetEuro(b.totalCents)}`}
+function renderShopBudget(){
+  if(!householdId||!Object.keys(profiles).length)return;
+  const b=currentBudget(),text=b.count?budgetTitle(b):'Stima: lista vuota';
+  for(const id of ['shopBudgetTotal','shopModeBudget']){const el=$(id);if(el){el.textContent=text;el.disabled=!b.count;el.setAttribute('aria-pressed',String(b.locked));el.title=b.locked?'Tocca per sbloccare e ricalcolare':'Tocca per bloccare il totale';}}
+  const missing=b.count-b.covered,indicative=b.lines.filter(l=>l.price?.kind==='indicative').length;
+  $('shopBudgetNote').textContent=`${b.covered}/${b.count} voci stimate${missing?` · ${missing} senza prezzo, escluse dall’importo`:''}. ${indicative?'Include valori orientativi impostati nell’app, modificabili nei dettagli. ':''}${b.locked?'Totale bloccato: anche eliminazioni e variazioni di quantità non lo cambiano. Tocca l’importo per sbloccarlo.':'Tocca l’importo per bloccarlo. Inizia spesa lo blocca automaticamente. Le spunte non cambiano il totale.'}`;
+}
+function setBudgetLock(locked){
+  const b=currentBudget();if(b.locked===locked||!b.count)return;
+  const {scope,...snapshot}=b;delete snapshot.locked;
+  window.PCSavings.saveBudget({type:'budgetLock',locked,range:scope.range,store:scope.store,at:Date.now(),snapshot:locked?snapshot:null,updatedAt:Date.now()},scope.id);
+  renderShopBudget();cacheShoppingSnapshot();
+}
+function toggleBudgetLock(){try{const b=currentBudget();if(b.locked&&!confirm('Sbloccare il totale e ricalcolarlo sulla lista attuale?'))return;setBudgetLock(!b.locked)}catch(e){alert('Totale non salvato: '+e.message)}}
+$('shopBudgetTotal').onclick=toggleBudgetLock;$('shopModeBudget').onclick=toggleBudgetLock;
+$('shopBudgetDetails').onclick=()=>{
+  const b=currentBudget(),scope=b.scope;
+  const dialog=document.createElement('dialog');dialog.className='editorDialog budgetDialog';
+  dialog.innerHTML=`<h3>${safeText(budgetTitle(b))}</h3><p class="small">${b.locked?'Questa è la fotografia della lista al momento del blocco. Sblocca il totale per modificare i prezzi.':'I valori orientativi sono ipotesi di budget, non prezzi verificati del supermercato. Puoi impostare il costo per la quantità mostrata. Le confezioni e le offerte reali possono cambiare il conto.'}</p><div class="budgetLines"></div><p class="small">Gli scontrini sono riferimenti storici. Le righe senza un prezzo utilizzabile restano escluse. La stima riguarda la lista compilata e non i pasti ancora vuoti.</p><button class="closeBudget">Chiudi</button>`;
+  dialog.querySelector('.closeBudget').onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();
+  for(const line of b.lines){const row=document.createElement('div');row.className='budgetLine';
+    row.innerHTML=`<b>${safeText(line.name)}</b><small>${safeText(line.amount+' '+line.unit)} · ${safeText(line.price?.source||'Prezzo mancante')}</small><div class="actions"><span>${line.price?budgetEuro(line.price.cents):'—'}</span><button ${b.locked?'disabled':''}>Imposta prezzo</button></div>`;
+    row.querySelector('button').onclick=()=>{const value=prompt(`Costo totale in euro per ${line.amount} ${line.unit} di ${line.name}. Lascia vuoto per tornare alla stima automatica.`,line.price?(line.price.cents/100).toFixed(2):'');if(value===null)return;
+      try{const id='budgetprice_'+idSafe(JSON.stringify([scope.store,normalizeName(line.name),PCShopping.quantity(line.amount,line.unit)?.unit]));
+        if(!value.trim())window.PCSavings.saveBudget({type:'budgetPrice',deleted:true,updatedAt:Date.now()},id);
+        else{const cents=Math.round(dietNumber(value)*100);if(cents<0||!Number.isSafeInteger(cents)||!(line.amount>0))throw Error('Inserisci un prezzo valido e una quantità maggiore di zero.');window.PCSavings.saveBudget({type:'budgetPrice',name:line.name,store:scope.store,amount:line.amount,unit:line.unit,cents,updatedAt:Date.now()},id)}
+        dialog.close();$('shopBudgetDetails').click();
+      }catch(e){alert(e.message)}
+    };dialog.querySelector('.budgetLines').append(row);
+  }
+  document.body.append(dialog);dialog.showModal();
+};
+
+let periodCopyBusy=false;
+function renderPeriodCopyControls(){
+  if(periodCopyBusy)return;
+  const list=[...planningPeriods()].sort((a,b)=>a.from.localeCompare(b.from)),active=activePlanningPeriod().id;
+  for(const [id,fallback] of [['historyPeriodSource',list.filter(p=>p.id!==active).at(-1)?.id],['historyPeriodTarget',active]]){
+    const sel=$(id),prev=sel.value;sel.innerHTML=list.map(p=>`<option value="${safeText(p.id)}">${safeText(shopRangeLabel(p))}</option>`).join('');sel.value=list.some(p=>p.id===prev)?prev:(fallback||list[0]?.id||'');
+  }
+  renderPeriodCopyPreview();
+}
+function periodCopySelection(){const list=planningPeriods();return {source:list.find(p=>p.id===$('historyPeriodSource').value),target:list.find(p=>p.id===$('historyPeriodTarget').value)}}
+function renderPeriodCopyPreview(){
+  const {source,target}=periodCopySelection(),note=$('historyPeriodPreview');
+  if(!source||!target||source.id===target.id){note.textContent='Scegli due periodi diversi; puoi creare quello nuovo dalla barra in alto.';$('copyHistoryPeriod').disabled=true;return}
+  const a=datesBetween(source.from,source.to).length,b=datesBetween(target.from,target.to).length,n=Math.min(a,b);
+  note.textContent=`Copia giorno per giorno: ${n} giorni per profilo.${a>b?' L’origine è più lunga: gli ultimi '+(a-b)+' giorni non saranno copiati.':b>a?' La destinazione è più lunga: gli ultimi '+(b-a)+' giorni resteranno invariati.':''} I giorni senza menu nell’origine vengono saltati. ${$('historyPeriodOverwrite').checked?'I menu esistenti nelle date copiate saranno sostituiti.':'I giorni già compilati nella destinazione vengono conservati.'}`;
+  $('copyHistoryPeriod').disabled=periodCopyBusy;
+}
+for(const id of ['historyPeriodSource','historyPeriodTarget','historyPeriodOverwrite'])$(id).onchange=renderPeriodCopyPreview;
+function hasDayContent(d){return Object.keys(d?.selections||{}).length>0||Object.keys(d?.oneOffs||{}).length>0||Object.values(d?.consumed||{}).some(Boolean)}
+async function copyCompletePeriod(){
+  if(periodCopyBusy)return;
+  const msg=$('historyPeriodMessage');let copied=0,skipped=0;
+  try{
+    if(!navigator.onLine)throw Error('Per copiare un periodo serve internet.');
+    const {source,target}=periodCopySelection(),pairs=PCShopping.periodPairs(source,target,addDays),mode=$('historyProfile').value,ids=mode==='all'?Object.keys(profiles):[mode],overwrite=$('historyPeriodOverwrite').checked;
+    if(!pairs.length||!ids.length)throw Error('Nessun giorno da copiare.');
+    if(!confirm(`Copiare ${pairs.length} giorni per ${mode==='all'?'entrambi':profiles[mode]?.displayName}, dal periodo ${shopRangeLabel(source)} al periodo ${shopRangeLabel(target)}? ${overwrite?'I giorni già compilati saranno sostituiti.':'I giorni già compilati saranno conservati.'}`))return;
+    periodCopyBusy=true;for(const id of ['copyHistoryPeriod','historyPeriodSource','historyPeriodTarget','historyProfile','historyPeriodOverwrite'])$(id).disabled=true;
+    const tasks=ids.flatMap(pid=>pairs.map(([src,dst])=>({pid,src,dst})));
+    for(let i=0;i<tasks.length;i+=100){
+      msg.textContent=`Copia in corso… ${copied} menu copiati.`;
+      const results=await runTransaction(db,async tx=>{
+        const data=await Promise.all(tasks.slice(i,i+100).map(async task=>{
+          const srcRef=doc(db,'households',householdId,'days',`${task.pid}_${task.src}`),dstRef=doc(db,'households',householdId,'days',`${task.pid}_${task.dst}`);
+          const [srcSnap,dstSnap]=await Promise.all([tx.get(srcRef),tx.get(dstRef)]);return {...task,src:srcSnap.exists()?srcSnap.data():null,dstData:dstSnap.exists()?dstSnap.data():null,ref:dstRef};
+        }));
+        const saved=[];let skip=0;
+        for(const row of data){const p=profiles[row.pid];if(!p||!row.src||(!overwrite&&hasDayContent(row.dstData))){skip++;continue}
+          const selections=sanitizeSelectionsForDate(p,row.dst,row.src.selections||{});if(!Object.keys(selections).length){skip++;continue}
+          const d={...(row.dstData||{}),profileId:row.pid,date:row.dst,selections,oneOffs:{},consumed:{},updatedAt:Date.now()};d.summary=buildSummary(p,d);d.kcal=totalKcal(p,d);tx.set(row.ref,d);saved.push(d);
+        }return {saved,skip};
+      });
+      copied+=results.saved.length;skipped+=results.skip;
+      for(const d of results.saved){const ix=days.findIndex(x=>x.profileId===d.profileId&&x.date===d.date);if(ix<0)days.push(d);else days[ix]=d}
+    }
+    renderAll();scheduleSiriSync();msg.textContent=`Copia completata: ${copied} menu giornalieri copiati, ${skipped} saltati (vuoti, non compatibili o già compilati).`;
+  }catch(e){msg.textContent=`${copied?'Copia interrotta dopo '+copied+' menu. ':''}${e.message}`}
+  finally{periodCopyBusy=false;for(const id of ['copyHistoryPeriod','historyPeriodSource','historyPeriodTarget','historyProfile','historyPeriodOverwrite'])$(id).disabled=false;renderPeriodCopyPreview()}
+}
+$('copyHistoryPeriod').onclick=copyCompletePeriod;

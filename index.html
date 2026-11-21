@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
 <title>PianoCasa</title><link rel="stylesheet" href="style.css">
 </head><body>
-<header><div><h1>🥗 PianoCasa</h1><div class="muted">Due diete, una spesa condivisa · v19.3</div></div><button id="signoutBtn" class="ghost hidden">Esci</button></header>
+<header><div><h1>🥗 PianoCasa</h1><div class="muted">Due diete, una spesa condivisa · v19.4</div></div><button id="signoutBtn" class="ghost hidden">Esci</button></header>
 <main>
 <section id="setupView" class="card hidden"><h2>Configurazione cloud</h2><p>Il collegamento gratuito a Firebase non è ancora configurato. Apri <b>config.js</b> e incolla i dati della tua app Web Firebase seguendo la guida inclusa.</p></section>
 <section id="authLoadingView" class="card hidden authLoading"><h2>Accesso automatico…</h2><p class="muted">Ripristino della sessione salvata su questo dispositivo.</p></section>
@@ -25,6 +25,10 @@
       <label>Settimana destinazione<input id="historyWeekTarget" type="date"></label>
     </div>
     <div class="actions"><button id="copyHistoryWeek" class="primary">Copia intera settimana</button></div>
+    <hr><h3>Copia un intero periodo</h3><div class="grid2"><label>Periodo origine<select id="historyPeriodSource"></select></label><label>Periodo destinazione<select id="historyPeriodTarget"></select></label></div>
+    <p class="small">Usa i profili scelti in “Mostra”. Il primo giorno dell’origine va nel primo giorno della destinazione, e così via. I pasti liberi seguono il calendario di destinazione. Consumi e scelte “solo questo giorno” non vengono copiati.</p>
+    <label><input type="checkbox" id="historyPeriodOverwrite"> Sostituisci anche i giorni già compilati</label>
+    <p id="historyPeriodPreview" class="small"></p><button id="copyHistoryPeriod" class="primary">Copia periodo</button><p id="historyPeriodMessage" role="status"></p>
   </div>
   <div id="historyList"></div>
 </section>
@@ -36,6 +40,7 @@
     <div class="grid2 shopPeriodGrid"><label>Parte del periodo<select id="shopPeriod"><option value="week1">Settimana 1</option><option value="week2">Settimana 2</option><option value="all" selected>Tutto il periodo</option><option value="custom">Personalizzato</option></select></label></div>
     <div id="shopCustomRange" class="grid2 hidden"><label>Da<input id="shopCustomStart" type="date"></label><label>A<input id="shopCustomEnd" type="date"></label></div>
     <div class="actions"><button id="startShopping" class="primary">🛒 Inizia spesa</button><button id="addExtra">+ Extra</button><button id="hideChecked">Nascondi presi: NO</button><button id="shareShop">Condividi</button></div>
+    <div class="shopBudget"><button id="shopBudgetTotal" type="button" aria-pressed="false"></button><button id="shopBudgetDetails" type="button">Dettagli / modifica prezzi</button><p id="shopBudgetNote" class="small" role="status"></p></div>
     <p class="small muted">L'indice A–Z a destra funziona sempre: se stai usando i reparti apre una ricerca alfabetica temporanea.</p>
   </div>
   <div class="card"><div id="shoppingList"></div></div>
@@ -57,7 +62,7 @@
 
 <section id="shopModeOverlay" class="shopModeOverlay hidden">
   <div class="shopModeTop"><button id="closeShopMode" class="ghost">✕</button><div><div class="shopModeEyebrow">MODALITÀ SPESA</div><h2>🛒 PianoCasa</h2><div id="shopModeInfo" class="muted"></div></div><b id="shopModeRemaining"></b></div>
-  <div id="shopModeList" class="shopModeList"></div>
+  <div class="shopBudget shopBudgetMode"><button id="shopModeBudget" type="button"></button></div><div id="shopModeList" class="shopModeList"></div>
   <div class="shopModeBottom"><button id="nextShopGroup" class="primary">Reparto successivo ↓</button></div>
 </section>
 <button id="alphaQuickBtn" class="alphaQuickBtn hidden" aria-label="Trova rapidamente per lettera">A–Z</button>
@@ -94,8 +99,8 @@
   <div id="menuOverlayBody" class="menuOverlayBody"></div>
 </section>
 
-<div id="aisleModal" class="modal hidden"><div class="modalbox"><h3>Reparto Iper Tosano</h3><div id="aisleItemName" class="aisleItemName"></div><label>Reparto<select id="aisleSelect"></select></label><p class="small muted">Se scegli un reparto manualmente, PianoCasa lo ricorderà anche nelle prossime spese.</p><div class="actions"><button id="saveAisle" class="primary">Salva</button><button id="cancelAisle">Annulla</button></div></div></div>
-<div id="modal" class="modal hidden"><div class="modalbox"><h3>Aggiungi EXTRA</h3><p id="extraPeriodLabel" class="small"></p><input id="extraName" placeholder="es. detersivo"><div class="grid2"><input id="extraQty" type="number" min="0" step="0.1" placeholder="Quantità"><input id="extraUnit" placeholder="pz / confezioni / L"></div><select id="extraDept"><option>Casa e pulizia</option><option>Bevande</option><option>Igiene</option><option>Altro</option></select><div class="actions"><button id="saveExtra" class="primary">Aggiungi</button><button id="cancelExtra">Annulla</button></div><p id="extraError" class="msg" role="alert"></p></div></div>
+<div id="aisleModal" class="modal hidden"><div class="modalbox"><h3 id="aisleTitle">Reparto</h3><div id="aisleItemName" class="aisleItemName"></div><label>Reparto<select id="aisleSelect"></select></label><p class="small muted">Se scegli un reparto manualmente, PianoCasa lo ricorderà anche nelle prossime spese.</p><div class="actions"><button id="saveAisle" class="primary">Salva</button><button id="cancelAisle">Annulla</button></div></div></div>
+<div id="modal" class="modal hidden"><div class="modalbox"><h3>Aggiungi EXTRA</h3><p id="extraPeriodLabel" class="small"></p><input id="extraName" placeholder="es. detersivo"><div class="grid2"><input id="extraQty" type="number" min="0" step="0.1" placeholder="Quantità"><input id="extraUnit" placeholder="pz / confezioni / L"></div><label id="extraDeptLabel">Reparto<select id="extraDept"></select></label><p id="extraDeptHint" class="small"></p><div class="actions"><button id="saveExtra" class="primary">Aggiungi</button><button id="cancelExtra">Annulla</button></div><p id="extraError" class="msg" role="alert"></p></div></div>
 <dialog id="planningPeriodDialog" class="editorDialog"><form id="planningPeriodForm" method="dialog"><h3>Nuovo periodo menu e spesa</h3><p>Le date valgono per entrambi. La nuova spesa parte senza acquisti, extra o correzioni della precedente.</p><div class="grid2"><label>Dal<input type="date" id="startDate" required></label><label>Al<input type="date" id="endDate" required></label></div><div class="actions"><button id="savePeriod" type="submit" class="primary">Crea periodo per entrambi</button><button id="cancelPlanningPeriod" type="button">Annulla</button></div><p id="periodMessage" role="status"></p></form></dialog>
-<script src="offline-store.js"></script><script src="boot.js"></script><script src="savings-core.js"></script><script src="savings.js"></script><script src="config.js"></script><script type="module" src="app.js"></script>
+<script src="offline-store.js"></script><script src="boot.js"></script><script src="savings-core.js"></script><script src="savings.js"></script><script src="shopping-core.js"></script><script src="config.js"></script><script type="module" src="app.js"></script>
 </body></html>
