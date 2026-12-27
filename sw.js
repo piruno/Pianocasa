@@ -1,6 +1,6 @@
-const CACHE="pianocasa-v19.4";
-const ASSETS=["./","./index.html","./style.css","./app.js","./config.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./offline.html","./offline.js","./offline-store.js","./boot.js","./savings.js","./savings-core.js","./shopping-core.js"];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
+const CACHE="pianocasa-v20.0.1";
+const ASSETS=["./","./index.html","./style.css","./app.js","./config.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./offline.html","./offline.js","./offline-store.js","./boot.js","./savings.js","./savings-core.js","./shopping-core.js","./spesa.html","./spesa-style.css","./spesa-core.js","./spesa-store.js","./spesa-flyers.js","./spesa-cloud.js","./spesa-ui.js","./spesa-siri.html","./spesa-siri-bridge.js","./spesa-entry.js"];
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('pianocasa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET')return;const u=new URL(e.request.url);

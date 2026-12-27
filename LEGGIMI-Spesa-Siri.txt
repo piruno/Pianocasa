@@ -1,0 +1,59 @@
+PianoCasa v20.0.1 — Spesa e Siri
+
+AGGIORNAMENTO
+Questo archivio aggiorna la versione presente su github.com/piruno/Pianocasa.
+Estrai lo ZIP nell’app File dell’iPhone o sul computer. Apri il repository su GitHub, scegli Add file >
+Upload files e carica tutti i file contenuti nello ZIP nella cartella principale,
+accanto ad app.js. Su iPhone estrai lo ZIP in File e seleziona i singoli file,
+anche tutti insieme: non ci sono sottocartelle. Conferma con Commit changes.
+Non caricare lo ZIP come singolo file. Non servono nuove chiavi o modifiche
+alle regole Firebase distribuite con il progetto. Le diete restano su Firebase.
+Quando GitHub Pages ha pubblicato, riapri PianoCasa con internet. Se vedi
+ancora una versione precedente a v20.0.1, chiudi tutte le finestre di PianoCasa e riaprila.
+
+LE DUE LISTE
+• Spesa dieta: il menu del periodo, gli extra e le spunte di prima.
+• Spesa: lista continua per entrambi, con reparti generali. Non dipende dal menu.
+  Inserisci nome, quantità e unità, poi Aggiungi. Gli inserimenti con lo stesso
+  nome e unità si sommano. Tocca la quantità per correggerla o cambiare reparto;
+  il cambio di reparto si ricorda anche in futuro. Il tasto Nota vale per questa
+  voce. Spunta il cerchio per segnare acquistato: trovi il prodotto fra quelli
+  da ricomprare. Tocca un suggerimento, imposta la quantità e premi Aggiungi.
+  Puoi annullare una spunta in Ultimi acquisti. Togli dalla lista non segna
+  un acquisto. Apri Spesa online su ciascun dispositivo almeno una volta;
+  poi la copia del telefono resta utilizzabile senza rete. Riaprila con una
+  connessione e lo stesso account per condividere le modifiche.
+
+SIRI — UNA VOLTA PER IPHONE
+1. Nel browser predefinito dell’iPhone apri PianoCasa > Spesa e accedi con
+   il tuo account abituale. Apri Configura Siri > Attiva su questo iPhone
+   e premi Copia indirizzo. Anna ripete i passaggi nel proprio browser. Se avevi già configurato v20.0,
+   copia il nuovo indirizzo nel comando rapido esistente.
+2. In Comandi Rapidi premi + e chiama il comando «Spesa PianoCasa».
+3. Come prima azione cerca «Richiedi input» (testo); domanda «Cosa aggiungo?».
+4. Aggiungi «Codifica URL» e lascia come input il testo della prima azione.
+5. Aggiungi «URL», incolla l’indirizzo copiato e, subito dopo l’uguale finale,
+   inserisci la variabile risultante da Codifica URL. Non scrivere il nome
+   della variabile come testo e non mettere spazi.
+6. Aggiungi «Apri URL» usando il risultato dell’azione URL. Salva il comando.
+7. Dì «Ehi Siri, Spesa PianoCasa», poi «il latte». Aggiunge un pezzo; una
+   seconda dettatura ne aggiunge un altro. Il telefono può chiedere lo sblocco.
+   La frase generica «aggiungi alla lista della spesa» può andare a Promemoria.
+   Una voce per dettatura: cambia la quantità in PianoCasa se desideri.
+   Se il collegamento non viene riconosciuto, riaprilo nel browser predefinito
+   dove è stato configurato. Dopo «Disattiva Siri qui» l’indirizzo smette
+   di funzionare: se riattivi, copia il nuovo indirizzo nel comando.
+
+PREZZI
+In Spesa apri Stima dai volantini, scegli comune italiano e raggio (1–50 km)
+e premi Usa questa zona; puoi cambiarli quando viaggi o disattivare la ricerca.
+Le nuove voci vengono cercate automaticamente in Radar Volantini – Prezzi in
+Vista (https://www.prezzinvista.it/). Al servizio sono inviati solo nome del
+prodotto, comune e raggio. Per ogni voce coperta trovi insegna, formato quando
+disponibile, scadenza e link al volantino. I calcoli usano la quantità in lista
+e le confezioni acquistabili. Se i prezzi coprono solo parte della lista,
+la cifra è il subtotale delle voci coperte, non un preventivo completo.
+Può includere insegne diverse. Prezzi condizionati da carta o coupon, scaduti,
+non locali o con unità non confrontabili sono esclusi. Se il servizio non
+risponde, puoi continuare la spesa. La dettatura di Siri dipende da iOS;
+puoi sempre aggiungere prodotti a mano anche offline dopo il primo accesso.
