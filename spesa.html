@@ -1,21 +1,31 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0f766e"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="spesa-style.css"><title>Spesa · PianoCasa</title></head>
-<body class="freePage"><header><b>PianoCasa</b><a href="./">Torna a Oggi</a></header>
-<main><nav class="listSwitch" aria-label="Liste della spesa"><a href="./#spesa-dieta">Spesa dieta</a><a href="spesa.html" aria-current="page">Spesa</a></nav>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="spesa-style.css?v=20.0.4"><title>Spesa · PianoCasa</title></head>
+<body class="freePage"><header><b>PianoCasa <small>v20.0.4</small></b><a href="./">Torna a Oggi</a></header>
+<main><nav class="listSwitch" aria-label="Liste della spesa"><a href="./#spesa-dieta">Spesa dieta</a><a href="spesa-v20.0.4.html" aria-current="page">Spesa</a></nav>
 <section id="freeGate" class="card"><h1>Spesa</h1><p id="freeGateStatus" role="status">Apro la lista condivisa…</p>
 <form id="freeLogin" hidden><label>Email<input id="freeEmail" type="email" autocomplete="username" required></label><label>Password<input id="freePass" type="password" autocomplete="current-password" required></label><button class="primary">Accedi a PianoCasa</button></form>
 <button id="freeRetry" hidden>Riprova il collegamento</button></section>
 <div id="freeContent" hidden>
-<section class="card freeComposer"><div class="freeHead"><div><p class="eyebrow">LISTA DI CASA</p><h1>Spesa</h1></div><a href="#freeSiri" id="siriJump">Configura Siri</a></div>
+<section class="card freeComposer"><div class="freeHead"><div><p class="eyebrow">LISTA DI CASA · v20.0.4</p><h1>Spesa</h1></div><a href="#freeSiri" id="siriJump">Configura Siri</a></div>
 <p class="muted freeLead">Condivisa con Anna e Vincenzo, senza periodi.</p>
 <form id="freeAdd"><label for="freeName">Prodotto</label><input id="freeName" required maxlength="90" placeholder="Latte, shampoo…" autocomplete="off" enterkeyhint="next"><div class="freeAmounts"><label>Quantità<input id="freeAmount" type="text" inputmode="decimal" maxlength="11" value="1" required></label><label>Unità<select id="freeUnit"></select></label><button type="submit" class="primary">Aggiungi</button></div></form>
 <div id="freeSuggestWrap" hidden><h2 class="freeSmallTitle">Da ricomprare</h2><div id="freeSuggest" class="freeChips"></div><button id="freeShowSuggestions" type="button" class="freeLink" hidden></button></div></section>
 <p id="freeFeedback" role="status" aria-live="polite"></p><p id="freeSync" class="freeSync" role="status"></p>
+<section class="card freeBudget" aria-label="Costo stimato della spesa">
+<div class="freeBudgetHead"><h2>Costo stimato</h2><strong id="freeBudgetTotal" aria-live="polite">—</strong></div>
+<p class="freeBudgetMode">Stima automatica · anche offline, senza comune</p><p id="freeBudgetRange"></p><p id="freeBudgetCoverage" class="freeBudgetCoverage"></p>
+<details id="freeBudgetDetails" hidden><summary>Stima per prodotto e prezzi personali</summary><div id="freeBudgetRows"></div></details>
+<details class="freeBudgetAbout"><summary>Come viene calcolato</summary>
+<p>Usa un catalogo offline di fasce di prezzo orientative per normali prodotti da supermercato in Italia: sono ipotesi per pianificare la spesa, non prezzi rilevati oggi nel tuo negozio o medie ufficiali. Il valore centrale è la metà della fascia; il totale somma tutte le voci riconosciute.</p>
+<p>Per i pezzi o le confezioni usa un formato abituale, per esempio 500 g di pasta o 125 g di yogurt; puoi indicare grammi o litri nella lista per una stima più precisa. I prodotti sconosciuti o con unità non convertibili restano esclusi finché non imposti un prezzo.</p>
+<p>Puoi sostituire la stima di una voce con un tuo prezzo per unità, ricordato su questo dispositivo. Riferimenti di contesto: <a href="https://garanteprezzi.mise.gov.it/prezzi/livelli/beni-e-servizi-di-largo-consumo" target="_blank" rel="noopener noreferrer">Osservaprezzi MIMIT/ISTAT</a> e <a href="https://www.istitutopuglieseconsumo.it/prezzi/" target="_blank" rel="noopener noreferrer">Istituto Pugliese Consumo</a>. Riferimenti consultati a dicembre 2026; le fasce del catalogo sono stime di lavoro, non un'estrazione dai due osservatori.</p>
+</details>
+</section>
 <section class="card freeItems"><div class="freeHead"><h2>Da prendere</h2><span id="freeCount" class="freeTag"></span></div><div id="freeRows"></div></section>
-<details class="card freeDetails" id="freePrices"><summary><span>Stima dai volantini</span><strong id="freeMeter">Imposta zona</strong><small id="freeCredit" hidden>Fonte: <a href="https://www.prezzinvista.it/" target="_blank" rel="noopener noreferrer">Radar Volantini</a></small></summary>
-<p id="freeCoverage"></p><p class="freeSource">Offerte da <a href="https://www.prezzinvista.it/" target="_blank" rel="noopener noreferrer">Radar Volantini – Prezzi in Vista</a>. La stima può combinare più insegne e la disponibilità varia per punto vendita.</p>
-<form id="freeZone"><div class="freeZone"><label>Comune italiano<input id="freeCity" type="text" autocomplete="address-level2" placeholder="Comune in cui farai la spesa" maxlength="80"></label><label>Raggio (1–50 km)<input id="freeRadius" type="number" step="1" min="1" max="50" value="15" required></label></div><div class="freeActions"><button type="submit" class="primary">Usa questa zona</button><button type="button" id="freeNoPrices">Disattiva</button></div></form><div id="freePriceRows"></div></details>
+<details class="card freeDetails" id="freePrices"><summary><span>Offerte dei volantini</span><strong id="freeMeter">Facoltativo</strong><small id="freeCredit" hidden>Fonte: <a href="https://www.prezzinvista.it/" target="_blank" rel="noopener noreferrer">Radar Volantini</a></small></summary>
+<p id="freeCoverage"></p><p class="freeSource">Offerte da <a href="https://www.prezzinvista.it/" target="_blank" rel="noopener noreferrer">Radar Volantini – Prezzi in Vista</a>. Questa sezione è indipendente dal costo stimato della spesa; le offerte possono combinare più insegne e variano per punto vendita.</p>
+<form id="freeZone"><div class="freeZone"><label>Comune italiano<input id="freeCity" type="text" autocomplete="address-level2" placeholder="Comune in cui farai la spesa" maxlength="80"></label><label>Raggio (1–50 km)<input id="freeRadius" type="number" step="1" min="1" max="50" value="15" required></label></div><div class="freeActions"><button type="submit" class="primary">Attiva ricerca</button><button type="button" id="freeNoPrices">Disattiva</button><button type="button" id="freePriceRefresh" hidden>Aggiorna prezzi</button></div></form><div id="freePriceRows"></div><div id="freePriceDiagnostics" class="freePriceDiagnostics" hidden><p id="freePriceReason" role="status"></p><a id="freeApiLink" target="_blank" rel="noopener noreferrer">Apri risposta di prova</a> · <a href="https://www.prezzinvista.it/" target="_blank" rel="noopener noreferrer">Apri i volantini</a></div></details>
 <details class="card freeDetails" id="freeBought"><summary>Ultimi acquisti</summary><div id="freeRecent"></div></details>
 <details class="card freeDetails" id="freeSiri"><summary>Aggiungi con Siri</summary>
 <p>Configura il comando una volta su ciascun iPhone. Apri questa pagina e accedi nel browser predefinito che userà Comandi Rapidi, anche se usi PianoCasa dalla schermata Home.</p>
@@ -25,5 +35,17 @@
 <p>Ogni dettatura aggiunge 1 pezzo; se il prodotto c’è già, aumenta di uno. La frase generica “aggiungi alla lista della spesa” può aprire Promemoria. L’iPhone può chiederti di sbloccarlo per aprire PianoCasa.</p></details>
 </div></main>
 <dialog id="freeEditor" class="freeDialog"><form id="freeEdit"><div class="freeHead"><h2 id="freeEditName">Prodotto</h2><button id="freeClose" type="button" aria-label="Chiudi">Chiudi</button></div><label id="freeEditAmountLabel">Quantità<input id="freeEditAmount" type="text" inputmode="decimal" maxlength="11" required></label><label>Reparto<select id="freeEditDept"></select></label><label>Nota <span class="muted">(facoltativa)</span><textarea rows="2" id="freeEditNote" maxlength="240" placeholder="Marca, formato o una precisazione"></textarea></label><div class="freeActions"><button class="primary" type="submit">Salva</button><button id="freeRemove" type="button" class="freeDanger">Togli dalla lista</button></div><p id="freeEditError" role="alert"></p></form></dialog>
-<script src="shopping-core.js"></script><script src="spesa-core.js"></script><script src="spesa-store.js"></script><script src="spesa-flyers.js"></script><script src="config.js"></script><script src="spesa-ui.js"></script>
+<dialog id="freeBudgetEditor" class="freeDialog"><form id="freeBudgetForm">
+<div class="freeHead"><h2 id="freeBudgetEditName">Prezzo personale</h2><button id="freeBudgetClose" type="button">Chiudi</button></div>
+<label id="freeBudgetEditLabel">Prezzo in euro per unità<input id="freeBudgetEditValue" type="text" inputmode="decimal" placeholder="2,50" maxlength="8" required></label>
+<p class="muted freeBudgetHint">Il prezzo verrà riutilizzato per questo prodotto e unità su questo telefono.</p>
+<div class="freeActions"><button class="primary" type="submit">Salva prezzo</button><button type="button" id="freeBudgetReset" hidden>Stima automatica</button></div><p id="freeBudgetEditError" role="alert"></p>
+</form></dialog>
+<dialog id="freeRemoveConfirm" class="freeDialog freeRemoveDialog" aria-labelledby="freeRemoveTitle"><form id="freeRemoveForm">
+<h2 id="freeRemoveTitle">Eliminare questo prodotto?</h2>
+<p id="freeRemoveName" class="freeRemoveName"></p>
+<p class="muted freeBudgetHint">Verrà tolto dalla lista condivisa senza risultare tra gli acquisti.</p>
+<div class="freeActions"><button id="freeRemoveCancel" type="button" autofocus>Annulla</button><button type="submit" class="freeDeleteConfirm">Elimina</button></div><p id="freeRemoveError" role="alert"></p>
+</form></dialog>
+<script src="shopping-core.js"></script><script src="spesa-core.js?v=20.0.4"></script><script src="spesa-store.js"></script><script src="spesa-estimate.js?v=20.0.4"></script><script src="spesa-flyers.js?v=20.0.4"></script><script src="config.js"></script><script src="spesa-ui.js?v=20.0.4"></script>
 </body></html>

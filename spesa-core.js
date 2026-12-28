@@ -23,7 +23,7 @@
     [/\b(alimento|cibo|bocconcini|crocchette|croccantini|pat[eè]|biscotti) (?:per )?(?:i |il |la )?(?:can[ei]|gatt[oi])\b|\blettiera\b/,'Animali'],
     [/\b(pannolin\w*|salviette neonato|latte (?:in polvere per neonati|per neonati|di proseguimento|prima infanzia))\b/,'Infanzia'],
     [/\b(carta (igienica|da forno|forno|cucina|assorbente|alluminio)|scottex|fazzolett\w*|tovagliol\w*|stagnola|pellicola|piatti monouso)\b/,'Carta e monouso'],
-    [/\b(sapone (?:per |da )?(?:piatti|bucato)|pastigl\w* (?:per )?lavastoviglie|lavapiatti|lavastoviglie|lavatrice|sacchett\w* (?:per |della )?(?:spazzatura|immondizia)|anticalcare)\b/,'Casa e pulizia'],
+    [/\b(sapone (?:per |da )?(?:piatti|bucato|pavimenti)|(?:sapone|detersivo|detergente) (?:per )?(?:i )?pavimenti|pastigl\w* (?:per )?lavastoviglie|lavapiatti|lavastoviglie|lavatrice|sacchett\w* (?:per |della )?(?:spazzatura|immondizia)|anticalcare)\b/,'Casa e pulizia'],
     [/\b(latte (?:detergente|corpo)|balsamo (?:per )?capelli|filo interdentale|spazzolin\w*|gel doccia|cotton fioc|crema (?:viso|mani|solare)|collutorio)\b/,'Igiene'],
     [/\b(surgelat\w*|congelat\w*|gelat[oi]|ghiacciol\w*)\b/,'Surgelati'],
     [/\b(succo (?:di |d )?|bevanda|latte (?:vegetale|di (?:soia|avena|mandorla|riso|cocco))|te freddo|cola)\b/,'Bevande'],

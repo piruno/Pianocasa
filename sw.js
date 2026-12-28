@@ -1,14 +1,44 @@
-const CACHE="pianocasa-v20.0.1";
-const ASSETS=["./","./index.html","./style.css","./app.js","./config.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./offline.html","./offline.js","./offline-store.js","./boot.js","./savings.js","./savings-core.js","./shopping-core.js","./spesa.html","./spesa-style.css","./spesa-core.js","./spesa-store.js","./spesa-flyers.js","./spesa-cloud.js","./spesa-ui.js","./spesa-siri.html","./spesa-siri-bridge.js","./spesa-entry.js"];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('pianocasa-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{
- if(e.request.method!=='GET')return;const u=new URL(e.request.url);
- // Cache only app assets and versioned libraries, never Firebase API/user responses or photos.
- const local=u.origin===self.location.origin&&ASSETS.some(p=>new URL(p,self.registration.scope).pathname===u.pathname);
- const library=u.hostname==='www.gstatic.com'&&u.pathname.startsWith('/firebasejs/10.14.1/');
- if(!local&&!library)return;
- e.respondWith((async()=>{const cache=await caches.open(CACHE);const key=e.request.mode==='navigate'?new URL(u.pathname,self.location.origin).href:e.request;const hit=await cache.match(key);if(hit)return hit;try{const r=await fetch(e.request);if(r.ok)await cache.put(key,r.clone());return r}catch{if(e.request.mode==='navigate')return cache.match('./offline.html');return Response.error()}})());
+const VERSION="20.0.4",CACHE="pianocasa-v"+VERSION;
+const ASSETS=["./","./index.html","./style.css","./app.js","./config.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./offline.html","./offline.js","./offline-store.js","./boot.js","./savings.js","./savings-core.js","./shopping-core.js","./spesa.html","./spesa-v20.0.4.html","./spesa-style.css","./spesa-core.js","./spesa-estimate.js","./spesa-store.js","./spesa-flyers.js","./spesa-cloud.js","./spesa-ui.js","./spesa-siri.html","./spesa-siri-bridge.js","./spesa-entry.js"];
+// Cache the exact URLs referenced by this release as well as the legacy URLs.
+const versioned=["spesa-style.css","spesa-core.js","spesa-estimate.js","spesa-flyers.js","spesa-ui.js"].map(p=>"./"+p+"?v="+VERSION);
+const assetPaths=new Set(ASSETS.map(p=>new URL(p,self.registration.scope).pathname));
+self.addEventListener("install",e=>e.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll([...ASSETS,...versioned].map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"})));
+  await self.skipWaiting();
+})()));
+self.addEventListener("activate",e=>e.waitUntil((async()=>{
+  // Keep the preceding release until the complete new cache is installed.
+  const keys=await caches.keys();
+  await Promise.all(keys.filter(k=>k.startsWith("pianocasa-")&&k!==CACHE).map(k=>caches.delete(k)));
+  await self.clients.claim();
+})()));
+self.addEventListener("fetch",e=>{
+  if(e.request.method!=="GET")return;
+  const u=new URL(e.request.url),local=u.origin===self.location.origin&&assetPaths.has(u.pathname);
+  const library=u.hostname==="www.gstatic.com"&&u.pathname.startsWith("/firebasejs/10.14.1/");
+  // Never cache Firebase or third-party price API responses or user data.
+  if(!local&&!library)return;
+  e.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    if(e.request.mode==="navigate"){
+      // Network first for HTML: a published update must not be hidden by
+      // an indefinite cached old page. Keep the app available offline.
+      const key=new URL(u.pathname,self.location.origin).href;
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+      try{
+        const r=await fetch(e.request,{cache:"no-store",signal:controller.signal});
+        if(r.ok){try{await cache.put(key,r.clone())}catch{}return r;}
+        const old=await cache.match(key);return old||r;
+      }catch{
+        const old=await cache.match(key);
+        return old||await cache.match(new URL("./offline.html",self.registration.scope).href)||Response.error();
+      }finally{clearTimeout(timer);}
+    }
+    const hit=await cache.match(e.request);if(hit)return hit;
+    try{const r=await fetch(e.request);if(r.ok)try{await cache.put(e.request,r.clone())}catch{}return r;}catch{return Response.error();}
+  })());
 });
 self.addEventListener("push",e=>{
   let d={};

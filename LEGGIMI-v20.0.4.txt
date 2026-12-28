@@ -1,0 +1,49 @@
+PianoCasa v20.0.4 – Stima spesa e cancellazione prodotti
+
+AGGIORNAMENTO
+Puoi installarla direttamente dalla 20.0.1, 20.0.2 o 20.0.3.
+1. Estrai lo ZIP nell'app File.
+2. Vai su https://github.com/piruno/Pianocasa > Add file > Upload files.
+3. Carica tutti i file estratti nella cartella principale, accanto ad app.js
+   (compreso spesa-v20.0.4.html). NON caricare lo ZIP come singolo file.
+   Conferma la sostituzione dei file omonimi e premi Commit changes.
+4. Attendi che GitHub Pages termini la pubblicazione.
+5. Sul telefono apri questo nuovo indirizzo, che non era nella vecchia cache:
+   https://piruno.github.io/Pianocasa/spesa-v20.0.4.html
+   Se richiesto accedi con lo stesso account. In alto deve vedersi v20.0.4
+   e nella pagina deve esserci il riquadro Costo stimato.
+6. Chiudi completamente la vecchia app e riaprila dalla schermata Home.
+   Non cancellare i dati di Safari, perché possono contenere modifiche locali.
+   Se l'indirizzo nuovo mostra 404, verifica che sia pubblicato il file
+   spesa-v20.0.4.html. Se l'icona continua ad aprire una vecchia versione,
+   controlla la scritta della versione e apri il nuovo indirizzo prima
+   di effettuare altre modifiche alla configurazione.
+
+COSTO STIMATO
+La lista normale calcola immediatamente una stima anche offline per tutti
+i 381 prodotti generici e oltre 1.300 nomi/sinonimi riconosciuti.
+Non serve indicare Milano, Roma o alcun comune.
+Il costo e la fascia sono ipotesi orientative di pianificazione, non prezzi
+attuali dei negozi. Se il formato non viene specificato si usa quello usuale.
+Si possono cambiare i prezzi dei singoli prodotti in Stima per prodotto e
+prezzi personali; le personalizzazioni sono ricordate sul dispositivo.
+I prodotti non riconosciuti o con unità non convertibili sono segnalati
+e restano esclusi dal totale finché non viene impostato un prezzo.
+Il riquadro Offerte dei volantini è opzionale e separato. Non è necessario
+attivarlo: un errore del catalogo esterno non impedisce la stima principale.
+
+ELIMINAZIONE
+Accanto a ogni prodotto da prendere compare una X.
+Tocca la X, poi Elimina per confermare oppure Annulla per lasciare la voce.
+La rimozione viene sincronizzata come le altre operazioni della lista:
+NON segna il prodotto come acquistato, NON lo aggiunge agli ultimi acquisti
+e ricalcola il totale. Se la voce è stata modificata da un altro dispositivo
+dopo l'apertura della conferma, il sistema richiede di controllarla prima.
+
+Nessuna nuova chiave, modifica alle regole Firebase, Siri o alle diete.
+Il nuovo service worker usa la rete prima della cache per le pagine e mantiene
+una copia offline. Le risorse modificate hanno URL con numero di versione.
+Sono stati superati i test locali di catalogo, eliminazione/conferma,
+aggiornamento totale, modifiche concorrenti, installazione della cache e
+fallback offline simulati. Resta da verificare la pubblicazione e l'uso sul
+tuo iPhone reale.
